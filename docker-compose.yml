@@ -1,0 +1,45 @@
+services:
+  # 1. PostgreSQL 18 Database Container
+  postgres-db:
+    image: postgres:18-alpine
+    container_name: dotnet-todo-postgres
+    environment:
+      POSTGRES_DB: TodoDb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root1234
+    ports:
+      - "5433:5432" # Uses 5433 on Windows so it won't conflict with your local PostgreSQL on 5432!
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d TodoDb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. .NET 11 REST API Container
+  todo-api:
+    build: ./backend
+    container_name: dotnet-todo-api
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres-db;Port=5432;Database=TodoDb;Username=postgres;Password=root1234"
+
+  # 3. React + Nginx Frontend Container
+  todo-web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080/api/todos
+    container_name: dotnet-todo-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - todo-api
+
+volumes:
+  postgres_data:
