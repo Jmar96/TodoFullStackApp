@@ -1,100 +1,134 @@
-import { useState, useEffect } from "react";
-import { getTodos, createTodo, updateTodo, deleteTodo } from "./services/todoApi";
-import "./App.css";
+import { useEffect, useState } from 'react';
+import AuthForm from './components/AuthForm';
+import { authService } from './services/authService';
+import { todoService } from './services/todoService';
 
-function App() {
+export default function App() {
+  const [user, setUser] = useState(() => authService.getUser());
   const [todos, setTodos] = useState([]);
-  const [newTitle, setNewTitle] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [newTitle, setNewTitle] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    loadTodos();
-  }, []);
+    if (!user) return;
 
-  const loadTodos = async () => {
-    try {
-      setLoading(true);
-      const data = await getTodos();
-      setTodos(data);
-      setError("");
-    } catch (err) {
-      setError("Could not connect to the .NET API. Make sure backend is running.");
-    } finally {
-      setLoading(false);
-    }
+    const loadTodos = async () => {
+      try {
+        const data = await todoService.getAll();
+        setTodos(data);
+      } catch (err) {
+        if (err.message === 'UNAUTHORIZED') {
+          handleLogout();
+        } else {
+          setError(err.message);
+        }
+      }
+    };
+
+    loadTodos();
+  }, [user]);
+
+  const handleLogout = async () => {
+    await authService.logout();
+    setUser(null);
+    setTodos([]);
   };
 
-  const handleAdd = async (e) => {
+  const handleAddTodo = async (e) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
     try {
-      const created = await createTodo(newTitle);
+      const created = await todoService.create(newTitle.trim());
       setTodos([created, ...todos]);
-      setNewTitle("");
-      setError("");
+      setNewTitle('');
     } catch (err) {
-      setError(err.message);
+      if (err.message === 'UNAUTHORIZED') handleLogout();
+      else setError(err.message);
     }
   };
 
-  const handleToggle = async (todo) => {
+  const handleToggleTodo = async (todo) => {
     try {
-      const updated = await updateTodo(todo.id, todo.title, !todo.isCompleted);
+      const updated = { ...todo, isCompleted: !todo.isCompleted };
+      await todoService.update(todo.id, updated);
       setTodos(todos.map((t) => (t.id === todo.id ? updated : t)));
     } catch (err) {
-      setError(err.message);
+      if (err.message === 'UNAUTHORIZED') handleLogout();
+      else setError(err.message);
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDeleteTodo = async (id) => {
     try {
-      await deleteTodo(id);
+      await todoService.delete(id);
       setTodos(todos.filter((t) => t.id !== id));
     } catch (err) {
-      setError(err.message);
+      if (err.message === 'UNAUTHORIZED') handleLogout();
+      else setError(err.message);
     }
   };
 
+  // Show Login/Register screen if not authenticated
+  if (!user) {
+    return <AuthForm onAuthSuccess={(loggedInUser) => setUser(loggedInUser)} />;
+  }
+
   return (
-    <div className="container">
-      <h1>Full-Stack Todo App</h1>
-      <p className="subtitle">.NET 11 + PostgreSQL + React</p>
+    <div style={{ maxWidth: '600px', margin: '2rem auto', padding: '1rem' }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <div>
+          <h1 style={{ margin: 0 }}>My Todos</h1>
+          <small>Welcome, {user.fullName || user.email}</small>
+        </div>
+        <button onClick={handleLogout} style={{ padding: '0.5rem 1rem', cursor: 'pointer' }}>
+          Logout
+        </button>
+      </header>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <p style={{ color: 'red' }}>{error}</p>}
 
-      <form onSubmit={handleAdd} className="todo-form">
+      <form onSubmit={handleAddTodo} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
         <input
           type="text"
-          placeholder="What needs to be done?"
+          placeholder="Add a new task..."
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
+          style={{ flex: 1, padding: '0.6rem' }}
         />
-        <button type="submit">Add</button>
+        <button type="submit" style={{ padding: '0.6rem 1.2rem', cursor: 'pointer' }}>
+          Add
+        </button>
       </form>
 
-      {loading ? (
-        <p>Loading tasks...</p>
-      ) : todos.length === 0 ? (
-        <p className="empty-text">No tasks yet. Add one above!</p>
-      ) : (
-        <ul className="todo-list">
-          {todos.map((todo) => (
-            <li key={todo.id} className={todo.isCompleted ? "completed" : ""}>
-              <span onClick={() => handleToggle(todo)} className="todo-title">
-                {todo.isCompleted ? "✅ " : "⬜ "}
-                {todo.title}
-              </span>
-              <button onClick={() => handleDelete(todo.id)} className="delete-btn">
-                Delete
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul style={{ listStyle: 'none', padding: 0 }}>
+        {todos.map((todo) => (
+          <li
+            key={todo.id}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '0.75rem',
+              borderBottom: '1px solid #eee',
+            }}
+          >
+            <span
+              onClick={() => handleToggleTodo(todo)}
+              style={{
+                textDecoration: todo.isCompleted ? 'line-through' : 'none',
+                cursor: 'pointer',
+                flex: 1,
+              }}
+            >
+              {todo.title}
+            </span>
+            <button onClick={() => handleDeleteTodo(todo.id)} style={{ color: 'red', cursor: 'pointer' }}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
-
-export default App;

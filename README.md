@@ -2,7 +2,7 @@
 
 A full-stack Todo application with an ASP.NET Core Web API, Entity Framework Core, PostgreSQL, ASP.NET Core Identity, JWT authentication, and a React + Vite frontend.
 
-The backend provides registration and login endpoints and protects Todo endpoints with JWT bearer authentication. The current React UI implements basic Todo CRUD, but does not yet include login/register screens or send bearer tokens; use the API examples below to authenticate requests.
+The backend provides registration and login endpoints and protects Todo endpoints with JWT bearer authentication. The React frontend includes login/register forms, stores the signed-in user and token in browser `localStorage`, and sends the token with Todo requests.
 
 ## Tech Stack
 
@@ -18,12 +18,11 @@ The backend provides registration and login endpoints and protects Todo endpoint
 - Register and log in with ASP.NET Core Identity
 - Issue JWT access tokens for successful registration and login
 - Require authentication for all Todo API endpoints
+- Associate each Todo with its owner and restrict access to that user's todos
 - Create, list, update, and delete todos
 - Store users and todos in PostgreSQL
 - Serve the React frontend through Vite in development or Nginx in Docker
 - Apply pending database migrations automatically when the API starts
-
-> Todo records are not currently associated with individual user accounts. Authentication protects the Todo endpoints, but authenticated users access the same Todo collection.
 
 ## Project Structure
 
@@ -53,10 +52,13 @@ TodoFullStackApp/
 |   |   |                                       # Creates ASP.NET Core Identity tables
 |   |   |-- 20261217094752_AddIdentityTables.Designer.cs
 |   |   |                                       # EF Core metadata for the Identity migration
+|   |   |-- 20261217101717_AddUserIdToTodos.cs # Adds ownership and user relationship to Todos
+|   |   |-- 20261217101717_AddUserIdToTodos.Designer.cs
+|   |   |                                       # EF Core metadata for the Todo ownership migration
 |   |   `-- AppDbContextModelSnapshot.cs       # Snapshot of the current EF Core model
 |   |-- Models/
 |   |   |-- ApplicationUser.cs                # Identity user extended with a full name
-|   |   `-- TodoItem.cs                       # Todo entity stored in PostgreSQL
+|   |   `-- TodoItem.cs                       # Todo entity related to its owning user
 |   |-- Properties/
 |   |   `-- launchSettings.json               # Local HTTP/HTTPS launch profiles
 |   |-- Repositories/
@@ -82,10 +84,14 @@ TodoFullStackApp/
 |   |   |   |-- hero.png                      # Hero image asset
 |   |   |   |-- react.svg                     # React template logo
 |   |   |   `-- vite.svg                      # Vite template logo
+|   |   |-- components/
+|   |   |   `-- AuthForm.jsx                  # Login/register form and auth mode switch
 |   |   |-- services/
-|   |   |   `-- todoApi.js                    # HTTP requests to the Todo API
-|   |   |-- App.css                           # Todo UI styles
-|   |   |-- App.jsx                            # Todo list UI and CRUD interactions
+|   |   |   |-- authService.js                # Register/login/logout, token, and user storage
+|   |   |   |-- todoService.js                # Authenticated Todo API requests
+|   |   |   `-- todoApi.js                    # Earlier Todo API helper
+|   |   |-- App.css                           # Todo UI styles (legacy stylesheet)
+|   |   |-- App.jsx                            # Authenticated Todo UI and CRUD interactions
 |   |   |-- index.css                          # Global styles
 |   |   `-- main.jsx                           # React application entry point
 |   |-- .dockerignore                         # Excludes files from the frontend Docker build context
@@ -136,7 +142,7 @@ $env:Jwt__ExpiryMinutes = "60"
 
 ASP.NET Core maps the double underscore (`__`) in environment variable names to configuration sections. Do not use the development credentials or signing key from `appsettings.json` in production; supply production secrets through a secure environment-specific configuration or secret manager.
 
-The frontend's local API URL is configured with `VITE_API_URL` in `frontend/.env`. Its current development value points to `http://localhost:5254/api/todos`.
+The frontend reads `VITE_API_URL` as the API root and appends `/auth/...` or `/todos` itself. For local development, set it to `http://localhost:5254/api` (without `/todos`). The currently checked-in `frontend/.env` includes `/todos`, so update that value before running the frontend.
 
 ## Run Locally
 
@@ -172,6 +178,7 @@ In another terminal:
 ```powershell
 cd frontend
 npm ci
+$env:VITE_API_URL = "http://localhost:5254/api"
 npm run dev
 ```
 
@@ -194,6 +201,8 @@ Compose starts PostgreSQL, the API, and the Nginx-served frontend:
 | PostgreSQL | `localhost:5433` |
 
 The API waits for PostgreSQL to become healthy and applies migrations on startup. The Compose file contains development database credentials; replace them and provide a secure JWT signing key before using this setup outside local development.
+
+The frontend Docker build also needs the API root URL, `http://localhost:8080/api`. The current `docker-compose.yml` build argument includes `/todos`; remove that suffix so the frontend's appended auth and Todo routes resolve correctly.
 
 ## Authentication
 
@@ -250,7 +259,7 @@ All Todo routes require a valid JWT bearer token.
 | `GET` | `/api/todos` | Get todos, newest first | `200 OK` |
 | `GET` | `/api/todos/{id}` | Get one todo | `200 OK` |
 | `POST` | `/api/todos` | Create a todo | `201 Created` |
-| `PUT` | `/api/todos/{id}` | Update a todo's title and completion state | `200 OK` |
+| `PUT` | `/api/todos/{id}` | Update a todo's title and completion state | `204 No Content` |
 | `DELETE` | `/api/todos/{id}` | Delete a todo | `204 No Content` |
 
 Create request:
@@ -270,7 +279,7 @@ Update request:
 }
 ```
 
-Todo titles are required and limited to 100 characters. New todos start incomplete. Responses include `id`, `title`, `isCompleted`, and `createdAt`.
+Todo titles are required and limited to 100 characters. New todos start incomplete. Responses include `id`, `title`, `isCompleted`, and `createdAt`. Todos are scoped to the authenticated user: listing, fetching, updating, or deleting a Todo only accesses records owned by that user. A Todo that does not exist or belongs to another user returns `404 Not Found`.
 
 ## OpenAPI and Migrations
 
@@ -294,7 +303,7 @@ npm run build
 npm run lint
 ```
 
-The frontend currently has a basic Todo list UI. It does not yet provide authentication forms or attach the JWT to its Todo requests, so its protected Todo calls will require frontend authentication/token handling to be added.
+The frontend provides login and registration forms and sends the stored bearer token with its Todo API requests. If a Todo request receives `401 Unauthorized`, the app clears the local session and returns to the authentication form.
 
 ## CI/CD
 
