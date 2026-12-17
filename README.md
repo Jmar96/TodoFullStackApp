@@ -1,151 +1,267 @@
 # TodoFullStackApp
 
-A full-stack Todo application built with ASP.NET Core Web API, Entity Framework Core, PostgreSQL, and a planned React + Vite frontend.
+A full-stack Todo application with an ASP.NET Core Web API, Entity Framework Core, PostgreSQL, ASP.NET Core Identity, JWT authentication, and a React + Vite frontend.
 
-> The current repository contains the backend implementation. A frontend directory is not included yet.
+The backend provides registration and login endpoints and protects Todo endpoints with JWT bearer authentication. The current React UI implements basic Todo CRUD, but does not yet include login/register screens or send bearer tokens; use the API examples below to authenticate requests.
 
 ## Tech Stack
 
 - .NET 11 / ASP.NET Core Web API
-- Entity Framework Core 11
-- PostgreSQL
-- Npgsql provider
-- OpenAPI
-- RESTful controller-based API
+- ASP.NET Core Identity and JWT bearer authentication
+- Entity Framework Core 11 with PostgreSQL
+- React 19 and Vite
+- Docker Compose and Nginx
+- GitHub Actions for builds and Docker image publishing
 
 ## Features
 
-- Create, read, update, and delete todos
-- Filter out database entities from API responses with DTOs
-- Store todos in PostgreSQL through Entity Framework Core
-- Return todo items from newest to oldest
-- Global JSON error responses
-- CORS support for Vite (`http://localhost:5173`) and React (`http://localhost:3000`)
+- Register and log in with ASP.NET Core Identity
+- Issue JWT access tokens for successful registration and login
+- Require authentication for all Todo API endpoints
+- Create, list, update, and delete todos
+- Store users and todos in PostgreSQL
+- Serve the React frontend through Vite in development or Nginx in Docker
+- Apply pending database migrations automatically when the API starts
+
+> Todo records are not currently associated with individual user accounts. Authentication protects the Todo endpoints, but authenticated users access the same Todo collection.
 
 ## Project Structure
 
 ```text
 TodoFullStackApp/
-|-- README.md                        # Project documentation and setup guide
-|-- .gitignore                       # Git rules for build output, packages, and temporary files
-`-- backend/                         # ASP.NET Core Web API and PostgreSQL integration
-    |-- Controllers/                 # Handles incoming HTTP requests and API responses
-    |   `-- TodosController.cs       # CRUD endpoints for the /api/todos route
-    |-- DTOs/                        # Request and response contracts exposed by the API
-    |   |-- CreateTodoDto.cs        # Data accepted when creating a todo
-    |   |-- UpdateTodoDto.cs        # Data accepted when updating a todo
-    |   `-- TodoResponseDto.cs      # Data returned to API clients
-    |-- Data/                        # Entity Framework Core database configuration
-    |   `-- AppDbContext.cs         # Database context and Todos DbSet
-    |-- Middleware/                  # Cross-cutting HTTP request pipeline components
-    |   `-- ExceptionHandlingMiddleware.cs
-    |                                # Converts exceptions into JSON responses
-    |-- Migrations/                  # Entity Framework Core database schema history
-    |   |-- 20261216134825_InitialCreate.cs
-    |   |                            # Creates the initial Todos table
-    |   |-- 20261216134825_InitialCreate.Designer.cs
-    |   |                            # Migration metadata used by EF Core
-    |   `-- AppDbContextModelSnapshot.cs
-    |                                # Current EF Core model snapshot
-    |-- Models/                      # Domain entities mapped to database tables
-    |   `-- TodoItem.cs              # Todo entity with ID, title, status, and creation date
-    |-- Properties/                  # Launch and environment configuration
-    |   `-- launchSettings.json      # HTTP/HTTPS URLs and development settings
-    |-- Repositories/                # Direct database access abstractions
-    |   |-- ITodoRepository.cs       # Repository interface for Todo operations
-    |   `-- TodoRepository.cs        # EF Core implementation of Todo data access
-    |-- Services/                    # Application and business logic
-    |   |-- ITodoService.cs          # Service interface for Todo operations
-    |   `-- TodoService.cs           # Business logic and entity-to-DTO mapping
-    |-- bin/                         # Generated compiled binaries and build artifacts
-    |-- obj/                         # Generated NuGet and incremental-build files
-    |-- appsettings.json             # Shared application and PostgreSQL settings
-    |-- appsettings.Development.json # Development-specific configuration overrides
-    |-- Program.cs                   # Application startup, dependency injection, CORS, and middleware
-    |-- TodoApi.csproj               # .NET project dependencies and target framework
-    `-- TodoApi.http                 # HTTP request examples for API testing
+|-- .github/
+|   `-- workflows/
+|       `-- ci-cd.yml                         # Builds backend/frontend and publishes Docker images on main
+|-- backend/                                   # ASP.NET Core API
+|   |-- Controllers/
+|   |   |-- AuthController.cs                 # Register, login, and logout endpoints
+|   |   `-- TodosController.cs                # Authenticated Todo CRUD endpoints
+|   |-- DTOs/
+|   |   |-- AuthDtos.cs                       # Register, login, and authentication response records
+|   |   |-- CreateTodoDto.cs                  # Request body for creating a Todo
+|   |   |-- UpdateTodoDto.cs                  # Request body for updating a Todo
+|   |   `-- TodoResponseDto.cs                # Todo response data returned by the API
+|   |-- Data/
+|   |   `-- AppDbContext.cs                   # EF Core context for Identity and Todo entities
+|   |-- Middleware/
+|   |   `-- ExceptionHandlingMiddleware.cs    # Converts unhandled exceptions into JSON responses
+|   |-- Migrations/
+|   |   |-- 20261216134825_InitialCreate.cs   # Creates the Todos table
+|   |   |-- 20261216134825_InitialCreate.Designer.cs
+|   |   |                                       # EF Core metadata for the initial migration
+|   |   |-- 20261217094752_AddIdentityTables.cs
+|   |   |                                       # Creates ASP.NET Core Identity tables
+|   |   |-- 20261217094752_AddIdentityTables.Designer.cs
+|   |   |                                       # EF Core metadata for the Identity migration
+|   |   `-- AppDbContextModelSnapshot.cs       # Snapshot of the current EF Core model
+|   |-- Models/
+|   |   |-- ApplicationUser.cs                # Identity user extended with a full name
+|   |   `-- TodoItem.cs                       # Todo entity stored in PostgreSQL
+|   |-- Properties/
+|   |   `-- launchSettings.json               # Local HTTP/HTTPS launch profiles
+|   |-- Repositories/
+|   |   |-- ITodoRepository.cs                # Todo data-access contract
+|   |   `-- TodoRepository.cs                 # EF Core Todo data-access implementation
+|   |-- Services/
+|   |   |-- ITodoService.cs                   # Todo business-logic contract
+|   |   |-- TodoService.cs                    # Todo operations and DTO mapping
+|   |   `-- TokenService.cs                   # Creates signed JWT access tokens
+|   |-- .dockerignore                         # Excludes files from the backend Docker build context
+|   |-- Dockerfile                            # Builds and runs the API container
+|   |-- appsettings.json                      # API, database, and JWT configuration defaults
+|   |-- appsettings.Development.json          # Development logging settings
+|   |-- Program.cs                            # Dependency injection, Identity, JWT, CORS, and middleware setup
+|   |-- TodoApi.csproj                        # .NET target framework and package references
+|   `-- TodoApi.http                          # HTTP client requests for local API checks
+|-- frontend/                                 # React + Vite Todo client
+|   |-- public/
+|   |   |-- favicon.svg                       # Browser tab icon
+|   |   `-- icons.svg                         # Shared SVG icon symbols
+|   |-- src/
+|   |   |-- assets/
+|   |   |   |-- hero.png                      # Hero image asset
+|   |   |   |-- react.svg                     # React template logo
+|   |   |   `-- vite.svg                      # Vite template logo
+|   |   |-- services/
+|   |   |   `-- todoApi.js                    # HTTP requests to the Todo API
+|   |   |-- App.css                           # Todo UI styles
+|   |   |-- App.jsx                            # Todo list UI and CRUD interactions
+|   |   |-- index.css                          # Global styles
+|   |   `-- main.jsx                           # React application entry point
+|   |-- .dockerignore                         # Excludes files from the frontend Docker build context
+|   |-- .env                                   # Local Vite API URL
+|   |-- .gitignore                             # Frontend build, dependency, and editor ignores
+|   |-- Dockerfile                             # Builds the frontend and serves it with Nginx
+|   |-- eslint.config.js                       # ESLint configuration
+|   |-- index.html                             # Vite HTML entry point
+|   |-- nginx.conf                             # Nginx static-file and SPA routing configuration
+|   |-- package.json                           # Frontend scripts and dependencies
+|   |-- package-lock.json                      # Locked npm dependency versions
+|   |-- README.md                              # Vite starter-template documentation
+|   `-- vite.config.js                         # Vite and React plugin configuration
+|-- .gitignore                                 # Repository-wide .NET build and temporary-file ignores
+|-- docker-compose.yml                         # PostgreSQL, API, and frontend services
+`-- README.md                                  # Project documentation
 ```
+
+Generated directories such as `backend/bin`, `backend/obj`, `frontend/node_modules`, and `frontend/dist` are omitted.
 
 ## Prerequisites
 
-- A .NET 11 SDK
-- PostgreSQL
-- Entity Framework Core CLI tooling
+- .NET 11 SDK
+- Node.js 24 and npm
+- PostgreSQL if running without Docker
+- Docker Desktop / Docker Compose for the containerized setup
+- `dotnet-ef` CLI for migration commands
 
-Install or update `dotnet-ef`:
+Install or update `dotnet-ef` if needed:
 
 ```powershell
 dotnet tool install --global dotnet-ef
-# Or, when updating:
+# Or update an existing installation:
 dotnet tool update --global dotnet-ef
 ```
 
-## PostgreSQL Configuration
+## Configuration and Secrets
 
-The default connection string is in `backend/appsettings.json`:
+The API reads its PostgreSQL connection string from `ConnectionStrings:DefaultConnection` and JWT settings from `Jwt`. For local development, set these as environment variables before starting the API:
 
-```json
-"DefaultConnection": "Host=localhost;Port=5433;Database=TodoDb;Username=postgres;Password=root1234"
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5433;Database=TodoDb;Username=postgres;Password=<your-password>"
+$env:Jwt__Key = "<use-a-random-secret-at-least-32-characters-long>"
+$env:Jwt__Issuer = "TodoApi"
+$env:Jwt__Audience = "TodoWebClient"
+$env:Jwt__ExpiryMinutes = "60"
 ```
 
-Create or update the PostgreSQL connection for your environment. The database and credentials shown above are local development defaults.
+ASP.NET Core maps the double underscore (`__`) in environment variable names to configuration sections. Do not use the development credentials or signing key from `appsettings.json` in production; supply production secrets through a secure environment-specific configuration or secret manager.
 
-## Run the Backend
+The frontend's local API URL is configured with `VITE_API_URL` in `frontend/.env`. Its current development value points to `http://localhost:5254/api/todos`.
+
+## Run Locally
+
+### Start PostgreSQL
+
+Run a local PostgreSQL instance configured to match `ConnectionStrings__DefaultConnection`, or start only the database service from the repository root:
+
+```powershell
+docker compose up -d postgres-db
+```
+
+The Compose database is exposed on host port `5433`.
+
+### Start the backend
+
+From the repository root, configure the environment variables above, then run:
+
+```powershell
+dotnet restore backend/TodoApi.csproj
+dotnet run --project backend/TodoApi.csproj --launch-profile http
+```
+
+The API is available at `http://localhost:5254`. The application applies pending EF Core migrations at startup. To apply migrations manually instead:
+
+```powershell
+dotnet ef database update --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
+```
+
+### Start the frontend
+
+In another terminal:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite serves the frontend at `http://localhost:5173`.
+
+## Run with Docker Compose
 
 From the repository root:
 
 ```powershell
-dotnet restore backend/TodoApi.csproj
-dotnet ef database update --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
-dotnet run --project backend/TodoApi.csproj --launch-profile http
+docker compose up --build
 ```
 
-The HTTP profile is configured to use:
+Compose starts PostgreSQL, the API, and the Nginx-served frontend:
 
-- API: `http://localhost:5254`
-- OpenAPI document: `http://localhost:5254/openapi/v1.json`
-- HTTPS profile: `https://localhost:7234`
+| Service | Address |
+|---|---|
+| Frontend | `http://localhost:5173` |
+| API | `http://localhost:8080` |
+| PostgreSQL | `localhost:5433` |
 
-OpenAPI is only exposed when `ASPNETCORE_ENVIRONMENT=Development`.
+The API waits for PostgreSQL to become healthy and applies migrations on startup. The Compose file contains development database credentials; replace them and provide a secure JWT signing key before using this setup outside local development.
 
-## EF Core Migrations
+## Authentication
 
-The repository already contains an `InitialCreate` migration. Apply it with:
-
-```powershell
-dotnet ef database update --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
-```
-
-After changing the EF Core entities or `AppDbContext`, create and apply a new migration:
-
-```powershell
-dotnet ef migrations add MigrationName --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
-dotnet ef database update --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
-```
-
-## API Endpoints
-
-The API base URL is `http://localhost:5254/api/todos`.
-
-| Method | Route | Description | Success Status |
+| Method | Route | Description | Success |
 |---|---|---|---|
-| `GET` | `/api/todos` | Get all todos, newest first | `200 OK` |
-| `GET` | `/api/todos/{id}` | Get one todo | `200 OK` |
-| `POST` | `/api/todos` | Create a todo | `201 Created` |
-| `PUT` | `/api/todos/{id}` | Replace a todo's title and completion state | `200 OK` |
-| `DELETE` | `/api/todos/{id}` | Delete a todo | `204 No Content` |
+| `POST` | `/api/auth/register` | Register a user and return a JWT | `200 OK` |
+| `POST` | `/api/auth/login` | Validate credentials and return a JWT | `200 OK` |
+| `POST` | `/api/auth/logout` | Authenticated logout response | `200 OK` |
 
-### Todo JSON
-
-Create:
+Register request:
 
 ```json
 {
-  "title": "Learn .NET"
+  "fullName": "Example User",
+  "email": "user@example.com",
+  "password": "example123"
 }
 ```
 
-Update:
+Login request:
+
+```json
+{
+  "email": "user@example.com",
+  "password": "example123"
+}
+```
+
+Registration and login return an object containing `token`, `email`, `fullName`, and `expiration`. Passwords must be at least six characters and satisfy the configured ASP.NET Core Identity password rules, including a required digit.
+
+Example registration request:
+
+```bash
+curl -X POST http://localhost:5254/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"fullName":"Example User","email":"user@example.com","password":"example123"}'
+```
+
+Send the returned JWT with protected requests using the bearer authorization header:
+
+```bash
+curl http://localhost:5254/api/todos \
+  -H "Authorization: Bearer <JWT_TOKEN>"
+```
+
+Logout does not revoke a JWT on the server. Discard the token on the client; it remains valid until its configured expiration.
+
+## Todo API
+
+All Todo routes require a valid JWT bearer token.
+
+| Method | Route | Description | Success |
+|---|---|---|---|
+| `GET` | `/api/todos` | Get todos, newest first | `200 OK` |
+| `GET` | `/api/todos/{id}` | Get one todo | `200 OK` |
+| `POST` | `/api/todos` | Create a todo | `201 Created` |
+| `PUT` | `/api/todos/{id}` | Update a todo's title and completion state | `200 OK` |
+| `DELETE` | `/api/todos/{id}` | Delete a todo | `204 No Content` |
+
+Create request:
+
+```json
+{
+  "title": "Learn ASP.NET Core"
+}
+```
+
+Update request:
 
 ```json
 {
@@ -154,63 +270,50 @@ Update:
 }
 ```
 
-Response:
+Todo titles are required and limited to 100 characters. New todos start incomplete. Responses include `id`, `title`, `isCompleted`, and `createdAt`.
 
-```json
-{
-  "id": 1,
-  "title": "Learn ASP.NET Core",
-  "isCompleted": true,
-  "createdAt": "2026-12-16T14:00:00Z"
-}
-```
+## OpenAPI and Migrations
 
-Validation rules:
+In Development, the OpenAPI document is available at `http://localhost:5254/openapi/v1.json`.
 
-- `title` is required
-- `title` cannot exceed 100 characters
-- New todos start with `isCompleted = false`
-- Error responses use JSON and include `statusCode` and `message`
-
-## Example Requests
-
-PowerShell:
+The project includes migrations for the Todo table and ASP.NET Core Identity tables. Create a migration after changing the EF Core model:
 
 ```powershell
-Invoke-RestMethod -Method Get -Uri "http://localhost:5254/api/todos"
-
-$body = @{ title = "Learn ASP.NET Core" } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://localhost:5254/api/todos" -Body $body -ContentType "application/json"
+dotnet ef migrations add MigrationName --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
+dotnet ef database update --project backend/TodoApi.csproj --startup-project backend/TodoApi.csproj
 ```
 
-curl:
+## Frontend Commands
 
-```bash
-curl http://localhost:5254/api/todos
+Run from the `frontend` directory:
 
-curl -X POST http://localhost:5254/api/todos \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Learn ASP.NET Core"}'
+```powershell
+npm ci
+npm run dev
+npm run build
+npm run lint
 ```
 
+The frontend currently has a basic Todo list UI. It does not yet provide authentication forms or attach the JWT to its Todo requests, so its protected Todo calls will require frontend authentication/token handling to be added.
 
+## CI/CD
 
+The GitHub Actions workflow builds the backend with .NET 11 and the frontend with Node.js 24 for pushes and pull requests targeting `main`. On pushes to `main`, it also builds and publishes the API and frontend Docker images to GitHub Container Registry.
 
 ## Backend Architecture and Request Flow
-Here is what each layer does when a request comes in:
-1. Controllers (Already exists): Receives HTTP requests (GET, POST, PUT, DELETE) and sends responses.
-2. DTOs (Data Transfer Objects): Defines only the data we want to receive from or send to the frontend (hiding internal database fields).
-3. Services: Contains your business logic (e.g., validation rules, transforming data).
-4. Repositories: Talks directly to the database to fetch or save data.
-5. Models (Entities): C# classes that represent your actual PostgreSQL database tables.
-6. Data: Holds the DbContext, which acts as the bridge between your C# models and PostgreSQL.
-7. Middleware: Catches errors globally so your API returns clean error messages instead of crashing.
 
-Think of backend like a restaurant:
-• Controller (Waiter): Takes the customer's order (HTTP request) and brings back the food (HTTP response). It shouldn't cook.
-• DTO (The Menu): Shows only what the customer needs to see or order, hiding kitchen secrets (internal database fields).
-• Service (Head Chef): Checks if the order makes sense (business rules/validation) and coordinates the work.
-• Repository (Pantry Manager): Goes straight to the fridge/database (AppDbContext) to grab or store ingredients.
-• Middleware (Restaurant Manager): Steps in smoothly if something goes wrong in the kitchen so the customer gets a polite apology instead of seeing chaos.
+1. **Controllers** receive HTTP requests and return API responses.
+2. **DTOs** define the request and response data exposed to clients.
+3. **Services** coordinate application logic and map entities to DTOs.
+4. **Repositories** read and write data through Entity Framework Core.
+5. **Models** represent database entities, including Todo items and Identity users.
+6. **Data** contains the EF Core context used to connect models to PostgreSQL.
+7. **Middleware** handles cross-cutting request concerns, including JSON error responses.
 
+Think of the backend like a restaurant:
 
+- **Controller (Waiter):** Takes the customer's order (HTTP request) and brings back the food (HTTP response); it should not cook.
+- **DTO (Menu):** Describes the data clients can submit or receive without exposing internal entity details.
+- **Service (Head Chef):** Coordinates application logic and prepares the requested result.
+- **Repository (Pantry Manager):** Retrieves or stores data through the database context.
+- **Middleware (Restaurant Manager):** Handles unexpected problems consistently so clients receive a structured response.

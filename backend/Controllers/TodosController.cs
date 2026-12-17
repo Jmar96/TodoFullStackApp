@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApi.DTOs;
 using TodoApi.Services;
 
 namespace TodoApi.Controllers;
 
+[Authorize] // This ensures that all endpoints in this controller require authentication
 [ApiController]
 [Route("api/[controller]")] // Route becomes: api/todos
 public class TodosController : ControllerBase
