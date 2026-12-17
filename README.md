@@ -105,6 +105,10 @@ TodoFullStackApp/
 |   |-- package-lock.json                      # Locked npm dependency versions
 |   |-- README.md                              # Vite starter-template documentation
 |   `-- vite.config.js                         # Vite and React plugin configuration
+|-- TodoApi.Tests/                             # xUnit backend unit tests
+|   |-- TodoApi.Tests.csproj                    # Test SDK, xUnit, Moq, and project-reference configuration
+|   |-- TodoServiceTests.cs                     # Tests Todo business logic and repository interactions
+|   `-- TodosControllerTests.cs                 # Tests authenticated controller responses
 |-- .gitignore                                 # Repository-wide .NET build and temporary-file ignores
 |-- docker-compose.yml                         # PostgreSQL, API, and frontend services
 `-- README.md                                  # Project documentation
@@ -304,6 +308,25 @@ npm run lint
 ```
 
 The frontend provides login and registration forms and sends the stored bearer token with its Todo API requests. If a Todo request receives `401 Unauthorized`, the app clears the local session and returns to the authentication form.
+
+## Backend Tests
+
+The `TodoApi.Tests` project uses xUnit and Moq to test Todo service and controller behavior:
+
+- `TodoServiceTests.cs` verifies user-scoped retrieval, creation, and deletion.
+- `TodosControllerTests.cs` verifies controller results for successful and missing Todo operations.
+
+Run the backend test suite from the repository root:
+
+```powershell
+dotnet test TodoApi.Tests/TodoApi.Tests.csproj
+```
+
+To run tests with release-build settings:
+
+```powershell
+dotnet test TodoApi.Tests/TodoApi.Tests.csproj --configuration Release
+```
 
 ## CI/CD
 
