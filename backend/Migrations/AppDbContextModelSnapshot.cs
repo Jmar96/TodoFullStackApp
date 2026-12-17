@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217094752_AddIdentityTables";
+    public override string LastMigrationId => "20261217101717_AddUserIdToTodos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -245,7 +245,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.HasKey("Id");
+
+                b.HasIndex("UserId");
 
                 b.ToTable("Todos");
             });
@@ -299,6 +305,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("TodoApi.Models.TodoItem", b =>
+            {
+                b.HasOne("TodoApi.Models.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 #pragma warning restore 612, 618
     }

@@ -13,17 +13,21 @@ public class TodoRepository : ITodoRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<TodoItem>> GetAllAsync()
+    public async Task<IEnumerable<TodoItem>> GetAllByUserIdAsync(string userId)
     {
-        return await _context.Todos.OrderByDescending(t => t.CreatedAt).ToListAsync();
+        return await _context.Todos
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync();
     }
 
-    public async Task<TodoItem?> GetByIdAsync(int id)
+    public async Task<TodoItem?> GetByIdAndUserIdAsync(int id, string userId)
     {
-        return await _context.Todos.FindAsync(id);
+        return await _context.Todos
+            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
     }
 
-    public async Task<TodoItem> AddAsync(TodoItem todo)
+    public async Task<TodoItem> CreateAsync(TodoItem todo)
     {
         _context.Todos.Add(todo);
         await _context.SaveChangesAsync();

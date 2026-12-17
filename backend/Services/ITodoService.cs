@@ -4,9 +4,9 @@ namespace TodoApi.Services;
 
 public interface ITodoService
 {
-    Task<IEnumerable<TodoResponseDto>> GetAllTodosAsync();
-    Task<TodoResponseDto> GetTodoByIdAsync(int id);
-    Task<TodoResponseDto> CreateTodoAsync(CreateTodoDto createDto);
-    Task<TodoResponseDto> UpdateTodoAsync(int id, UpdateTodoDto updateDto);
-    Task DeleteTodoAsync(int id);
+    Task<IEnumerable<TodoResponseDto>> GetUserTodosAsync(string userId);
+    Task<TodoResponseDto?> GetTodoByIdAsync(int id, string userId);
+    Task<TodoResponseDto> CreateTodoAsync(CreateTodoDto dto, string userId);
+    Task<bool> UpdateTodoAsync(int id, UpdateTodoDto dto, string userId);
+    Task<bool> DeleteTodoAsync(int id, string userId);
 }

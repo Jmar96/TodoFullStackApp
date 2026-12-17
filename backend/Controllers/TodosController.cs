@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TodoApi.DTOs;
@@ -5,9 +6,9 @@ using TodoApi.Services;
 
 namespace TodoApi.Controllers;
 
-[Authorize] // This ensures that all endpoints in this controller require authentication
+[Authorize]
 [ApiController]
-[Route("api/[controller]")] // Route becomes: api/todos
+[Route("api/[controller]")]
 public class TodosController : ControllerBase
 {
     private readonly ITodoService _todoService;
@@ -17,43 +18,49 @@ public class TodosController : ControllerBase
         _todoService = todoService;
     }
 
-    // GET: api/todos
+    // Helper method to grab the logged-in user's ID from their JWT
+    private string GetUserId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new UnauthorizedAccessException("User ID claim missing from token.");
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TodoResponseDto>>> GetAll()
     {
-        var todos = await _todoService.GetAllTodosAsync();
+        var todos = await _todoService.GetUserTodosAsync(GetUserId());
         return Ok(todos);
     }
 
-    // GET: api/todos/5
     [HttpGet("{id}")]
     public async Task<ActionResult<TodoResponseDto>> GetById(int id)
     {
-        var todo = await _todoService.GetTodoByIdAsync(id);
+        var todo = await _todoService.GetTodoByIdAsync(id, GetUserId());
+        if (todo == null) return NotFound();
+
         return Ok(todo);
     }
 
-    // POST: api/todos
     [HttpPost]
-    public async Task<ActionResult<TodoResponseDto>> Create([FromBody] CreateTodoDto createDto)
+    public async Task<ActionResult<TodoResponseDto>> Create(CreateTodoDto dto)
     {
-        var createdTodo = await _todoService.CreateTodoAsync(createDto);
-        return CreatedAtAction(nameof(GetById), new { id = createdTodo.Id }, createdTodo);
+        var created = await _todoService.CreateTodoAsync(dto, GetUserId());
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // PUT: api/todos/5
     [HttpPut("{id}")]
-    public async Task<ActionResult<TodoResponseDto>> Update(int id, [FromBody] UpdateTodoDto updateDto)
+    public async Task<IActionResult> Update(int id, UpdateTodoDto dto)
     {
-        var updatedTodo = await _todoService.UpdateTodoAsync(id, updateDto);
-        return Ok(updatedTodo);
+        var updated = await _todoService.UpdateTodoAsync(id, dto, GetUserId());
+        if (!updated) return NotFound();
+
+        return NoContent();
     }
 
-    // DELETE: api/todos/5
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await _todoService.DeleteTodoAsync(id);
-        return NoContent(); // 204 No Content
+        var deleted = await _todoService.DeleteTodoAsync(id, GetUserId());
+        if (!deleted) return NotFound();
+
+        return NoContent();
     }
 }

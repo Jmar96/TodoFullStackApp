@@ -13,61 +13,51 @@ public class TodoService : ITodoService
         _repository = repository;
     }
 
-    public async Task<IEnumerable<TodoResponseDto>> GetAllTodosAsync()
+    public async Task<IEnumerable<TodoResponseDto>> GetUserTodosAsync(string userId)
     {
-        var todos = await _repository.GetAllAsync();
-        return todos.Select(MapToDto);
+        var todos = await _repository.GetAllByUserIdAsync(userId);
+        return todos.Select(t => new TodoResponseDto(t.Id, t.Title, t.IsCompleted, t.CreatedAt));
     }
 
-    public async Task<TodoResponseDto> GetTodoByIdAsync(int id)
+    public async Task<TodoResponseDto?> GetTodoByIdAsync(int id, string userId)
     {
-        var todo = await _repository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException($"Todo with ID {id} was not found.");
+        var todo = await _repository.GetByIdAndUserIdAsync(id, userId);
+        if (todo == null) return null;
 
-        return MapToDto(todo);
+        return new TodoResponseDto(todo.Id, todo.Title, todo.IsCompleted, todo.CreatedAt);
     }
 
-    public async Task<TodoResponseDto> CreateTodoAsync(CreateTodoDto createDto)
+    public async Task<TodoResponseDto> CreateTodoAsync(CreateTodoDto dto, string userId)
     {
         var todo = new TodoItem
         {
-            Title = createDto.Title.Trim(),
+            Title = dto.Title,
             IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            UserId = userId
         };
 
-        var created = await _repository.AddAsync(todo);
-        return MapToDto(created);
+        var created = await _repository.CreateAsync(todo);
+        return new TodoResponseDto(created.Id, created.Title, created.IsCompleted, created.CreatedAt);
     }
 
-    public async Task<TodoResponseDto> UpdateTodoAsync(int id, UpdateTodoDto updateDto)
+    public async Task<bool> UpdateTodoAsync(int id, UpdateTodoDto dto, string userId)
     {
-        var existingTodo = await _repository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException($"Todo with ID {id} was not found.");
+        var existing = await _repository.GetByIdAndUserIdAsync(id, userId);
+        if (existing == null) return false;
 
-        existingTodo.Title = updateDto.Title.Trim();
-        existingTodo.IsCompleted = updateDto.IsCompleted;
+        existing.Title = dto.Title;
+        existing.IsCompleted = dto.IsCompleted;
 
-        await _repository.UpdateAsync(existingTodo);
-        return MapToDto(existingTodo);
+        await _repository.UpdateAsync(existing);
+        return true;
     }
 
-    public async Task DeleteTodoAsync(int id)
+    public async Task<bool> DeleteTodoAsync(int id, string userId)
     {
-        var existingTodo = await _repository.GetByIdAsync(id)
-            ?? throw new KeyNotFoundException($"Todo with ID {id} was not found.");
+        var existing = await _repository.GetByIdAndUserIdAsync(id, userId);
+        if (existing == null) return false;
 
-        await _repository.DeleteAsync(existingTodo);
-    }
-
-    private static TodoResponseDto MapToDto(TodoItem todo)
-    {
-        return new TodoResponseDto
-        {
-            Id = todo.Id,
-            Title = todo.Title,
-            IsCompleted = todo.IsCompleted,
-            CreatedAt = todo.CreatedAt
-        };
+        await _repository.DeleteAsync(existing);
+        return true;
     }
 }
