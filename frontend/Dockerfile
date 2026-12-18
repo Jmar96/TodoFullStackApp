@@ -4,8 +4,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-# Bake the Docker backend URL into the Vite production build
-ARG VITE_API_URL=http://localhost:8080/api/todos
+# Bake the base /api URL (without /todos) into the Vite production build
+ARG VITE_API_URL=http://localhost:8080/api
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 

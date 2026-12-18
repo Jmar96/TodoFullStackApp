@@ -1,0 +1,42 @@
+services:
+  postgres-db:
+    image: postgres:18-alpine
+    container_name: prod-todo-postgres
+    environment:
+      POSTGRES_DB: TodoDb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecretpassword
+    ports:
+      - "5433:5432" # 5433 para hindi mag-conflict sa local PostgreSQL mo
+    volumes:
+      - prod_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d TodoDb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  todo-api:
+    image: ghcr.io/jmar96/dotnet-todo-api:latest
+    container_name: prod-todo-api
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres-db;Port=5432;Database=TodoDb;Username=postgres;Password=mysecretpassword"
+      Jwt__Key: "SuperSecretKeyForTodoAppAuthenticationMustBe32Chars!"
+      Jwt__Issuer: "TodoApi"
+      Jwt__Audience: "TodoWebClient"
+
+  todo-web:
+    image: ghcr.io/jmar96/dotnet-todo-web:latest
+    container_name: prod-todo-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - todo-api
+
+volumes:
+  prod_postgres_data:

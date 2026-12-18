@@ -103,12 +103,14 @@ TodoFullStackApp/
 |   |-- nginx.conf                             # Nginx static-file and SPA routing configuration
 |   |-- package.json                           # Frontend scripts and dependencies
 |   |-- package-lock.json                      # Locked npm dependency versions
-|   |-- README.md                              # Vite starter-template documentation
+|   |-- README.md                              # Frontend Vite template documentation
 |   `-- vite.config.js                         # Vite and React plugin configuration
 |-- TodoApi.Tests/                             # xUnit backend unit tests
 |   |-- TodoApi.Tests.csproj                    # Test SDK, xUnit, Moq, and project-reference configuration
 |   |-- TodoServiceTests.cs                     # Tests Todo business logic and repository interactions
 |   `-- TodosControllerTests.cs                 # Tests authenticated controller responses
+|-- .Deploy_To_Docker/
+|   `-- docker-compose.prod.yml                 # Production deployment of PostgreSQL, API, and frontend on Docker Desktop
 |-- .gitignore                                 # Repository-wide .NET build and temporary-file ignores
 |-- docker-compose.yml                         # PostgreSQL, API, and frontend services
 `-- README.md                                  # Project documentation
@@ -146,7 +148,7 @@ $env:Jwt__ExpiryMinutes = "60"
 
 ASP.NET Core maps the double underscore (`__`) in environment variable names to configuration sections. Do not use the development credentials or signing key from `appsettings.json` in production; supply production secrets through a secure environment-specific configuration or secret manager.
 
-The frontend reads `VITE_API_URL` as the API root and appends `/auth/...` or `/todos` itself. For local development, set it to `http://localhost:5254/api` (without `/todos`). The currently checked-in `frontend/.env` includes `/todos`, so update that value before running the frontend.
+The frontend reads `VITE_API_URL` as the API root and appends `/auth/...` or `/todos` itself. For local development, set it to `http://localhost:5254/api` (without `/todos`). The checked-in `frontend/.env` uses this local API root.
 
 ## Run Locally
 
@@ -206,7 +208,7 @@ Compose starts PostgreSQL, the API, and the Nginx-served frontend:
 
 The API waits for PostgreSQL to become healthy and applies migrations on startup. The Compose file contains development database credentials; replace them and provide a secure JWT signing key before using this setup outside local development.
 
-The frontend Docker build also needs the API root URL, `http://localhost:8080/api`. The current `docker-compose.yml` build argument includes `/todos`; remove that suffix so the frontend's appended auth and Todo routes resolve correctly.
+The frontend Docker build uses the API root URL, `http://localhost:8080/api`. Both the Compose build argument and frontend Dockerfile default use this root without appending `/todos`.
 
 ## Authentication
 
@@ -330,7 +332,10 @@ dotnet test TodoApi.Tests/TodoApi.Tests.csproj --configuration Release
 
 ## CI/CD
 
-The GitHub Actions workflow builds the backend with .NET 11 and the frontend with Node.js 24 for pushes and pull requests targeting `main`. On pushes to `main`, it also builds and publishes the API and frontend Docker images to GitHub Container Registry.
+The GitHub Actions workflow builds the backend with .NET 11 and runs the xUnit tests, and builds the frontend with Node.js 24 for pushes and pull requests targeting `main`. On pushes to `main`, it also publishes these Docker images to GitHub Container Registry:
+
+- `ghcr.io/<repository-owner>/dotnet-todo-api:latest`
+- `ghcr.io/<repository-owner>/dotnet-todo-web:latest`
 
 ## Backend Architecture and Request Flow
 
@@ -349,3 +354,25 @@ Think of the backend like a restaurant:
 - **Service (Head Chef):** Coordinates application logic and prepares the requested result.
 - **Repository (Pantry Manager):** Retrieves or stores data through the database context.
 - **Middleware (Restaurant Manager):** Handles unexpected problems consistently so clients receive a structured response.
+
+## Production Docker Compose Deployment
+
+A deployment-ready Compose file is included in [`.Deploy_To_Docker/docker-compose.prod.yml`](<./.Deploy_To_Docker/docker-compose.prod.yml>). It automates the Docker Desktop deployment with:
+
+- PostgreSQL 18 with a persistent Docker volume
+- The latest API image published to `ghcr.io/jmar96/dotnet-todo-api`
+- The latest frontend image published to `ghcr.io/jmar96/dotnet-todo-web`
+- Automatic database health checks and API startup dependencies
+- Development-style host ports: frontend `5173`, API `8080`, and PostgreSQL `5433`
+
+Replace the bundled database password and JWT signing key before using this deployment outside local development.
+
+## Deploy to Docker Desktop
+Open the Docker Desktop and run this in terminal:
+```
+cd .Deploy_To_Docker
+
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+
+```
