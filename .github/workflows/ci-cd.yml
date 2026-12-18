@@ -1,4 +1,4 @@
-name: Full-Stack CI/CD Pipeline
+name: Full-Stack .NET + React CI/CD
 
 on:
   push:
@@ -11,58 +11,90 @@ permissions:
   packages: write
 
 jobs:
-  # Job 1: Run xUnit + Moq Unit Tests
-  test:
-    name: Run .NET Unit Tests
+  # ==========================================
+  # JOB 1: CI for .NET 11 Backend (xUnit Tests)
+  # ==========================================
+  backend-ci:
+    name: Backend CI (xUnit Tests)
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository code
         uses: actions/checkout@v5
 
       - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview' # Remove this line once .NET 11 GA is default on runners
+          dotnet-quality: 'preview'
 
       - name: Restore dependencies
         run: dotnet restore TodoApi.Tests/TodoApi.Tests.csproj
 
-      - name: Run xUnit tests
+      - name: Run xUnit Tests
         run: dotnet test TodoApi.Tests/TodoApi.Tests.csproj --no-restore --verbosity normal
 
-  # Job 2: Build & Push Docker Images (Only runs if 'test' passes!)
-  build-and-push:
-    name: Build & Push Docker Images
-    needs: test
+  # ==========================================
+  # JOB 2: CI for ReactJS Frontend
+  # ==========================================
+  frontend-ci:
+    name: Frontend CI (React Build Check)
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      packages: write
+    defaults:
+      run:
+        working-directory: ./frontend
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository code
         uses: actions/checkout@v5
 
-      - name: Log in to GitHub Container Registry (GHCR)
-        uses: docker/login-action@v3
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build React production bundle
+        run: npm run build
+
+  # ==========================================
+  # JOB 3: CD (Build & Push Docker Images)
+  # ==========================================
+  docker-cd:
+    name: CD (Publish Docker Images to GHCR)
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v5
+
+      - name: Convert repository owner to lowercase
+        id: repo
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Backend API image
-        uses: docker/build-push-action@v6
+      - name: Build and push dotnet-todo-api Docker image
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/jmar96/todo-api:latest
+          tags: ghcr.io/${{ steps.repo.outputs.owner }}/dotnet-todo-api:latest
 
-      - name: Build and push React Frontend image
-        uses: docker/build-push-action@v6
+      - name: Build and push dotnet-todo-web Docker image
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           push: true
-          tags: ghcr.io/jmar96/todo-web:latest
+          tags: ghcr.io/${{ steps.repo.outputs.owner }}/dotnet-todo-web:latest
